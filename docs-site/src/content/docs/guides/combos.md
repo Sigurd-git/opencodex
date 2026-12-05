@@ -200,8 +200,9 @@ on an API fallback.
 Codex offers a speed when at least one target is allowed to use it and supports it. The Combo keeps
 its routing strategy and uses Standard when the selected target has no permission for the
 requested speed. A redirect to a different provider also uses Standard when target speeds are set.
-Ultrafast requires either an `ultrafast → ultrafast` mapping on the routed provider or a supported
-native Codex target with `ultraFastTier` enabled. The provider and account determine access.
+The editor shows Ultrafast only for GPT-6 Astra, GPT-6.1 Sol, and GPT-6.2 Astra/Sol targets
+whose route supports it. Routed providers need an `ultrafast → ultrafast` mapping. Native Codex
+targets need `ultraFastTier` enabled. The provider and account determine access.
 
 Turn off **Set speeds per target** to restore automatic behavior. In that mode Codex offers
 speeds shared by every target. The same rules apply to aliases and both capability policies.

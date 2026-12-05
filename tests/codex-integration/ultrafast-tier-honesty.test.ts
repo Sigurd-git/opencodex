@@ -25,9 +25,9 @@ import { buildCatalogEntriesFromObservedState, mergeCatalogEntriesFromObservedSt
 
 describe("operator ultrafast survives the build and merge boundary", () => {
   const tier = { id: "ultrafast", name: "Ultra Fast", description: "operator supplied" };
-  const slug = "gateway/task-model";
+  const slug = "gateway/gpt-6.1-sol";
   const previous = (): RawEntry => ({ slug, service_tiers: [tier], additional_speed_tiers: ["ultrafast"] });
-  const build = (provider = "gateway", id = "task-model", supportsServiceTier = true) =>
+  const build = (provider = "gateway", id = "gpt-6.1-sol", supportsServiceTier = true) =>
     buildCatalogEntriesFromObservedState({
       template: { slug: "gpt-5.5", service_tiers: [{ id: "priority", name: "Fast" }] },
       gptSlugs: [], goModels: [{ provider, id, supportsServiceTier }], wsEnabled: false,
@@ -46,6 +46,14 @@ describe("operator ultrafast survives the build and merge boundary", () => {
       ...extra,
     });
   const row = (rows: RawEntry[]) => rows.find(entry => entry.slug === slug)!;
+
+  test("withdraws persisted Ultrafast from a model outside the documented GPT set", () => {
+    const unsupported = "gateway/claude-opus-5-5";
+    const result = merge([{ ...previous(), slug: unsupported, default_service_tier: "ultrafast" }],
+      build("gateway", "claude-opus-5-5")).find(entry => entry.slug === unsupported)!;
+    expect(result.additional_speed_tiers).toEqual(["fast"]);
+    expect(result.default_service_tier).toBeNull();
+  });
 
   test("fresh Fast capability and the exact old Ultra Fast declaration both survive", () => {
     const old = [previous()];
@@ -70,7 +78,7 @@ describe("operator ultrafast survives the build and merge boundary", () => {
   });
 
   test("opt-in alone and other providers or model ids cannot seed Ultra Fast", () => {
-    for (const old of [[], [{ ...previous(), slug: "other/task-model" }], [{ ...previous(), slug: "gateway/other" }]]) {
+    for (const old of [[], [{ ...previous(), slug: "other/gpt-6.1-sol" }], [{ ...previous(), slug: "gateway/other" }]]) {
       expect(row(merge(old)).additional_speed_tiers).toEqual(["fast"]);
     }
   });
@@ -92,7 +100,7 @@ describe("operator ultrafast survives the build and merge boundary", () => {
   });
 
   test("a provider without Fast receives only its own declared Ultra Fast", () => {
-    const result = row(merge([previous()], build("gateway", "task-model", false)));
+    const result = row(merge([previous()], build("gateway", "gpt-6.1-sol", false)));
     expect(result.service_tiers).toEqual([tier]);
     expect(result.additional_speed_tiers).toEqual(["ultrafast"]);
   });
@@ -130,14 +138,14 @@ for (const writer of ["retained-sync", "convergence"] as const) {
         adapter: "openai-responses", authMode: "forward", baseUrl: "https://chatgpt.com/backend-api/codex", liveModels: false,
       }, gateway: {
         adapter: "openai-responses", baseUrl: "https://provider.invalid/v1", liveModels: false,
-        models: ["task-model"], modelSupportsServiceTier: { "task-model": true },
+        models: ["gpt-6.1-sol"], modelSupportsServiceTier: { "gpt-6.1-sol": true },
       } },
     };
     writeFileSync(join(ocxHome, "config.json"), JSON.stringify(config));
     writeFileSync(join(codexHome, "config.toml"), 'model_catalog_json = "opencodex-catalog.json"\n');
     writeFileSync(join(codexHome, "opencodex-catalog.json"), JSON.stringify({ models: [
       { slug: "gpt-5.5", visibility: "list", base_instructions: "You are Codex." },
-      { slug: "gateway/task-model", service_tiers: [{ id: "ultrafast", name: "Ultra Fast", description: "operator supplied" }], additional_speed_tiers: ["ultrafast"] },
+      { slug: "gateway/gpt-6.1-sol", service_tiers: [{ id: "ultrafast", name: "Ultra Fast", description: "operator supplied" }], additional_speed_tiers: ["ultrafast"] },
     ] }));
     const script = `
       const { readFileSync } = require("node:fs");
@@ -163,7 +171,7 @@ for (const writer of ["retained-sync", "convergence"] as const) {
         }
         passes.push(["opencodex-catalog.json", "models_cache.json"].map(file =>
           JSON.parse(readFileSync(join(process.env.CODEX_HOME, file), "utf8")).models
-            .filter(row => row.slug === "gateway/task-model")));
+            .filter(row => row.slug === "gateway/gpt-6.1-sol")));
       }
       console.log("ULTRAFAST_RESULT=" + JSON.stringify(passes));
     `;

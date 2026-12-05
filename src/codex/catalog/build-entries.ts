@@ -50,7 +50,7 @@ import { isReserveCatalogProjection, type ReserveCatalogProjection } from "./res
 import { deriveEntry, finishUpstreamNativeEntry, isExactComboCatalogEntry } from "./derive-entry";
 import { PICKER_ORDER_PRIORITY_BASE, SPAWN_PRIORITY_FIELD } from "./subagent-roster";
 import { applyConfiguredUltraFast, clearComboServiceTiers, configuredUltraFastSlugs } from "./configured-tiers";
-import { applyNativeUltraFastTier } from "./native-ultrafast";
+import { applyNativeUltraFastTier, NATIVE_ULTRAFAST_MODELS } from "./native-ultrafast";
 import { applyNativePriority, retainedNativeSourcePriorities, type NativePrioritySource } from "./native-priority";
 import type { RoutedCatalogDefaults } from "../../config/schema/routed-catalog-defaults";
 
@@ -100,6 +100,7 @@ export function buildCatalogEntries(
   modelPickerOrder: readonly string[] = [],
   nativeSource?: NativePrioritySource,
   routedCatalogDefaults?: Readonly<RoutedCatalogDefaults>,
+  ultraFastTier = false,
 ): RawEntry[] {
   const entries = buildCatalogEntriesFromObservedState({
     template,
@@ -121,13 +122,15 @@ export function buildCatalogEntries(
     nativeSource,
     routedCatalogDefaults,
   });
-  // Live discovery does not run the disk merge; use the same captured declarations and row fences.
+  // Live discovery does not run the disk merge; apply both policies to the same row classes.
   const configured = configuredUltraFastSlugs(goModels);
   for (const entry of entries) {
-    if (typeof entry.slug !== "string" || !entry.slug.includes("/")
-      || isNativeAliasCatalogEntry(entry) || isExactComboCatalogEntry(entry, exactComboSlugs)
-      || trustedAccountBoundNativeCatalogSlug(entry) !== undefined) continue;
-    applyConfiguredUltraFast(entry, undefined, configured.has(entry.slug), false);
+    if (typeof entry.slug !== "string" || isNativeAliasCatalogEntry(entry) || isExactComboCatalogEntry(entry, exactComboSlugs)) continue;
+    if (!entry.slug.includes("/") || trustedAccountBoundNativeCatalogSlug(entry) !== undefined) {
+      applyNativeUltraFastTier(entry, ultraFastTier);
+    } else {
+      applyConfiguredUltraFast(entry, undefined, configured.has(entry.slug), false);
+    }
   }
   applyFullModelPickerOrder(entries, modelPickerOrder);
   return entries;
@@ -900,7 +903,8 @@ export function mergeCatalogEntriesFromObservedState({
     if (typeof entry.slug !== "string" || !entry.slug.includes("/")
       || isNativeAliasCatalogEntry(entry) || isExactComboCatalogEntry(entry, exactComboSlugs)
       || trustedAccountBoundNativeCatalogSlug(entry) !== undefined) continue;
-    applyConfiguredUltraFast(entry, operatorRows.get(entry.slug), configuredUltraFastSlugs.has(entry.slug), ultraFastTier);
+    const retainOperatorTier = ultraFastTier && NATIVE_ULTRAFAST_MODELS.has(entry.slug.slice(entry.slug.indexOf("/") + 1));
+    applyConfiguredUltraFast(entry, operatorRows.get(entry.slug), configuredUltraFastSlugs.has(entry.slug), retainOperatorTier);
   }
   // Degraded discovery preserves disk rows, so they bypass fresh tier generation.
   // Revoke only an explicitly disallowed Flex tier according to today's provider policy;
@@ -989,7 +993,7 @@ export function mergeCatalogEntriesFromObservedState({
     }
     // Native Astra/Sol rows (bare and account-bound) gain or lose the documented Ultrafast
     // choice with the switch; aliases, combos and reserve projections keep their own tiers.
-    if (!reserveProjection && !exactCombo && m.owned_by !== COMBO_NAMESPACE && !isNativeAliasCatalogEntry(e)) {
+    if (!finalRoutedEntrySet.has(m) && !exactCombo && m.owned_by !== COMBO_NAMESPACE && !isNativeAliasCatalogEntry(e)) {
       applyNativeUltraFastTier(e, ultraFastTier);
     }
     if (wsEnabled) e.supports_websockets = true;

@@ -50,14 +50,14 @@ function config(fastMode = true): OcxConfig {
   } as OcxConfig;
 }
 
-function request(parentThreadId?: string): Request {
+function request(parentThreadId?: string, model = "anthropic-apikey/claude-opus-5-5", tier?: string): Request {
   return new Request("http://localhost/v1/responses", {
     method: "POST",
     headers: {
       "content-type": "application/json",
       ...(parentThreadId ? { "x-codex-parent-thread-id": parentThreadId } : {}),
     },
-    body: JSON.stringify({ model: "anthropic-apikey/claude-opus-5-5", stream: false, store: false, input: [
+    body: JSON.stringify({ model, service_tier: tier, stream: false, store: false, input: [
       { type: "message", role: "user", content: [{ type: "input_text", text: "hi" }] },
     ] }),
   });
@@ -121,6 +121,23 @@ function cleanupTestState(): void {
 afterEach(cleanupTestState);
 
 describe("Anthropic fast refusal in Responses dispatch", () => {
+  test.each([true, false, undefined])("a renamed Anthropic API route honors Fast opt-in %s", async fastEnabled => {
+    const sends = fakeUpstream(() => success());
+    const cfg = config();
+    delete cfg.fastMode;
+    cfg.defaultProvider = "my-claude";
+    cfg.providers = { "my-claude": { ...cfg.providers["anthropic-apikey"]!, fastEnabled } };
+    const response = await handleResponses(
+      request(undefined, "my-claude/claude-opus-5-5", "priority"), cfg, { model: "", provider: "" },
+    );
+    await response.text();
+
+    expect(response.status).toBe(200);
+    expect(sends).toHaveLength(1);
+    expect(sends[0]?.body.speed).toBe(fastEnabled === true ? "fast" : undefined);
+    expect(sends[0]?.headers.get("anthropic-beta")?.includes("fast-mode-2026-02-01") ?? false).toBe(fastEnabled === true);
+  });
+
   test("resends once at standard speed without rotating or cooling the account", async () => {
     const sends = fakeUpstream(index => index === 1 ? refusal(CREDITS) : success());
     const logCtx: RequestLogContext = { model: "", provider: "" };

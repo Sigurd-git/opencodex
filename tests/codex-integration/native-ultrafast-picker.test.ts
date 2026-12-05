@@ -295,6 +295,7 @@ describe("an Ultrafast request on the native route", () => {
     permissions?: {
       subscription: OcxComboSpeedTier[];
       backup?: OcxComboSpeedTier[];
+      backupModel?: string;
       redirectSubscription?: boolean;
       unclassifiedBackup?: boolean;
     },
@@ -327,9 +328,10 @@ describe("an Ultrafast request on the native route", () => {
         supportsServiceTier: permissions.unclassifiedBackup ? undefined : true,
         fastWire: { kind: "service-tier", canonicalToWire: { priority: "priority", ultrafast: "ultrafast" }, foreignCallerTiers: "verbatim" },
       };
+      const backupModel = permissions.backupModel ?? "api-model";
       config.combos!.fast!.targets = [
         { provider: "openai", model: "gpt-6.1-sol", speedTiers: permissions.subscription },
-        { provider: "backup", model: "api-model", ...(permissions.backup ? { speedTiers: permissions.backup } : {}) },
+        { provider: "backup", model: backupModel, ...(permissions.backup ? { speedTiers: permissions.backup } : {}) },
       ];
       if (permissions.redirectSubscription) config.blockedModelRedirects = { "openai/gpt-6.1-sol": "backup/api-model" };
     }
@@ -388,8 +390,17 @@ describe("an Ultrafast request on the native route", () => {
   });
 
   test("preserves Ultrafast when only the API target allows it", async () => {
-    const sends = await outboundTier(undefined, "ultrafast", "work/fast", { subscription: ["fast"], backup: ["ultrafast"] });
-    expect(sends).toEqual([{ model: "gpt-6.1-sol", tier: undefined }, { model: "api-model", tier: "ultrafast" }]);
+    const sends = await outboundTier(undefined, "ultrafast", "work/fast", {
+      subscription: ["fast"], backup: ["ultrafast"], backupModel: "gpt-6.2-sol",
+    });
+    expect(sends).toEqual([{ model: "gpt-6.1-sol", tier: undefined }, { model: "gpt-6.2-sol", tier: "ultrafast" }]);
+  });
+
+  test("a non-eligible model cannot use a saved Ultrafast permission or a gateway-wide wire", async () => {
+    const sends = await outboundTier(undefined, "ultrafast", "work/fast", {
+      subscription: ["ultrafast"], backup: ["ultrafast"], backupModel: "gpt-6-sol",
+    });
+    expect(sends).toEqual([{ model: "gpt-6.1-sol", tier: "ultrafast" }, { model: "gpt-6-sol", tier: undefined }]);
   });
 
   test("a permitted but unclassified API target sends Standard", async () => {

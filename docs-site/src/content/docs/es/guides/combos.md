@@ -163,9 +163,9 @@ suscripción y usar el modo Estándar en un destino de respaldo por API.
 Codex ofrece una velocidad cuando al menos un destino la permite y es compatible con ella. El combo
 mantiene su estrategia de enrutamiento y usa el modo Estándar si el destino elegido no tiene permiso
 para usar la velocidad solicitada. Si has configurado velocidades por destino, un redireccionamiento
-a otro proveedor también usa el modo Estándar. Ultrafast requiere una asignación `ultrafast → ultrafast` en el proveedor o un
-destino nativo de Codex compatible con `ultraFastTier` habilitado. El proveedor y la cuenta determinan
-el acceso.
+a otro proveedor también usa el modo Estándar. El editor ofrece Ultrafast solo para GPT-6 Astra, GPT-6.1 Sol y GPT-6.2 Astra/Sol cuando la ruta lo
+admite. Los proveedores enrutados necesitan una asignación `ultrafast → ultrafast`. Los destinos
+nativos de Codex necesitan `ultraFastTier` habilitado. El proveedor y la cuenta determinan el acceso.
 
 Desactiva **Configurar velocidades por destino** para volver al modo automático. En este modo,
 Codex ofrece las velocidades que comparten todos los destinos. Las mismas reglas se aplican a

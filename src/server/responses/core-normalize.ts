@@ -46,7 +46,7 @@ import { applyDroidResponsesReasoningDefault } from "../droid-reasoning-default"
 import { applyXaiOauthFastModel, xaiOauthFastModelForDecision } from "../../providers/xai-fast-model";
 import { comboBlocksSpeedTier, routeComboSpeedTiers } from "../../combos/speed";
 import { ultraFastTierEnabled } from "../../config/feature-flags";
-import { NATIVE_ULTRAFAST_MODELS } from "../../codex/catalog/native-ultrafast";
+import { supportsConfiguredUltraFast, supportsNativeUltraFast } from "../../codex/catalog/native-ultrafast";
 
 /** Preview the billed xAI lane without mutating request state or resolving credentials. */
 export function previewXaiOauthWireModel(
@@ -289,12 +289,10 @@ export async function applyFinalRouteRequestNormalization(args: {
   const modelServiceTierSupport = serviceTierSupportFromPolicy(fastPolicy);
   const callerTier = parsed.options.serviceTier;
   const allowed = args.comboSpeedTiers ?? routeComboSpeedTiers(config, route.combo, route.credentialDomainRewrite);
-  const nativeUltraFast = allowed !== undefined && route.providerName === OPENAI_CODEX_PROVIDER_ID
-    && isCanonicalOpenAiForwardProvider(route.provider)
-    ? ultraFastTierEnabled(config) && NATIVE_ULTRAFAST_MODELS.has(route.modelId)
-      && tierValueAfterDecision(decideTier(fastPolicy, undefined, "ultrafast"), "ultrafast") === "ultrafast"
-    : undefined;
-  const blocked = comboBlocksSpeedTier(allowed, config.fastMode, callerTier, fastPolicy, nativeUltraFast);
+  const supportsUltraFast = route.providerName === OPENAI_CODEX_PROVIDER_ID && isCanonicalOpenAiForwardProvider(route.provider)
+    ? supportsNativeUltraFast(route.modelId, fastPolicy, ultraFastTierEnabled(config))
+    : supportsConfiguredUltraFast(route.modelId, fastPolicy);
+  const blocked = comboBlocksSpeedTier(allowed, config.fastMode, callerTier, fastPolicy, supportsUltraFast);
   // Preserve the caller's requested tier for observation even when the target runs at standard speed.
   parsed.options.tierObservation = tierObservationContext(
     fastPolicy,

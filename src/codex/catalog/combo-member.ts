@@ -41,7 +41,7 @@ import {
   fastPolicyForModel,
   serviceTierSupportFromPolicy,
 } from "../../providers/service-tier";
-import { decideTier, resolveFastPolicy, tierValueAfterDecision, type FastPolicyAuthority } from "../../providers/fastwire";
+import { resolveFastPolicy, type FastPolicyAuthority } from "../../providers/fastwire";
 import { effectiveGoogleMode, getProviderRegistryEntry, providerMatchesRegistryTransport, registryEntryForProviderDestination } from "../../providers/registry";
 import { parseAntigravityAvailableModels, registerAntigravityDiscoveredWireModels } from "../../providers/antigravity-models";
 import { applyProviderContextCap, providerContextCap, resolveUnknownRoutedContextWindow } from "../../providers/context-cap";
@@ -103,8 +103,7 @@ import type {
 import { applyProviderConfigHints, configuredAutoCompactTokenLimit, positiveSafeInteger, withVisionSidecarInput } from "./model-hints";
 import { routeConcreteModel } from "../../router";
 import { UPSTREAM_NATIVE_ENTRIES } from "./metadata";
-import { NATIVE_ULTRAFAST_MODELS } from "./native-ultrafast";
-import { supportsConfiguredUltraFast } from "./configured-tiers";
+import { supportsConfiguredUltraFast, supportsNativeUltraFast } from "./native-ultrafast";
 
 interface ComboMemberSpeed {
   readonly supportsServiceTier: boolean;
@@ -134,13 +133,11 @@ export function comboMemberSpeed(
 
   const native = route.providerName === OPENAI_CODEX_PROVIDER_ID && isCanonicalOpenAiForwardProvider(route.provider);
   if (!native) {
-    return { supportsServiceTier: true, supportsUltraFastTier: supportsConfiguredUltraFast(policy), changedProvider };
+    return { supportsServiceTier: true, supportsUltraFastTier: supportsConfiguredUltraFast(route.modelId, policy), changedProvider };
   }
   const fast = UPSTREAM_NATIVE_ENTRIES.get(route.modelId)?.additional_speed_tiers;
   const supportsServiceTier = Array.isArray(fast) && fast.includes("fast");
-  const supportsUltraFastTier = nativeUltraFastEnabled && NATIVE_ULTRAFAST_MODELS.has(route.modelId)
-    && policy.fastWire?.kind === "service-tier"
-    && tierValueAfterDecision(decideTier(policy, undefined, "ultrafast"), "ultrafast") === "ultrafast";
+  const supportsUltraFastTier = supportsNativeUltraFast(route.modelId, policy, nativeUltraFastEnabled);
   return { supportsServiceTier, supportsUltraFastTier, changedProvider };
 }
 

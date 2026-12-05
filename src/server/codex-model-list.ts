@@ -1,4 +1,4 @@
-import { websocketsEnabled } from "../config";
+import { ultraFastTierEnabled, websocketsEnabled } from "../config";
 import { omitDisabledNativeCatalogEntries } from "../codex/catalog/native-omission";
 import type { OcxConfig } from "../types";
 import { buildCatalogEntries } from "../codex/catalog/build-entries";
@@ -47,7 +47,7 @@ export function buildCodexModelList({
     websocketsEnabled(config), maMode, exactComboSlugs, accountSelectors,
     suppressedBareNativeSlugs, new Set(), limits, accountNativeSlugs,
     accountNativeSlugsBySelector, config.keepNativeChatGptOnV1 === true, config.modelPickerOrder,
-    nativeSource, resolveRoutedCatalogDefaults(config),
+    nativeSource, resolveRoutedCatalogDefaults(config), ultraFastTierEnabled(config),
   );
   if (roster) applyNativeRosterCapabilities(entries, roster.snapshot, roster.accountTargets, limits);
   return { models: omitDisabledNativeCatalogEntries(applyNativeVisibility(entries, disabledModels, accountSelectors.length > 0, new Set(accountNativeSlugs)), config) };

@@ -77,9 +77,10 @@ export function TargetEditor({
           const modelSelectDisabled = !row.provider;
           const quotaState = providerQuotaStates[row.provider.trim()] ?? "unknown";
           const knownPaid = requiresAutomaticConsent?.(row) === true;
-          const advertisedReasoningEfforts = strategy === "jev" ? capabilityModels.find(
+          const capabilities = capabilityModels.find(
             model => model.provider === row.provider && model.id === row.model,
-          )?.reasoningEfforts : undefined;
+          );
+          const advertisedReasoningEfforts = strategy === "jev" ? capabilities?.reasoningEfforts : undefined;
           const advertisedEffortSet = advertisedReasoningEfforts && new Set(advertisedReasoningEfforts);
           const selectableReasoningEfforts = advertisedEffortSet && COMBO_EFFORTS.filter(effort => advertisedEffortSet.has(effort));
           const allowedEffortSet = row.reasoningEfforts && new Set(row.reasoningEfforts);
@@ -203,7 +204,7 @@ export function TargetEditor({
                 <div className="cwi-target-settings">
                   <fieldset className="cwi-target-options" disabled={disabled || !row.provider || !row.model}>
                     <legend>{t("cws.target.speedTiers")}</legend>
-                    {COMBO_SPEED_TIERS.map(tier => (
+                    {COMBO_SPEED_TIERS.filter(tier => tier !== "ultrafast" || capabilities?.supportsUltraFastTier === true).map(tier => (
                       <label key={tier} className="cwi-target-option">
                         <input type="checkbox" value={tier} checked={row.speedTiers?.includes(tier) ?? false}
                           onChange={event => update(index, {

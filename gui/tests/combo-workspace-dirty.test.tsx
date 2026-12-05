@@ -84,12 +84,12 @@ test("target speed rules can be created, reloaded, edited, and cleared", async (
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
-  const primary = { provider: "openai", model: "gpt-5", clientKey: "ct-primary" };
+  const primary = { provider: "openai", model: "gpt-6.2-sol", clientKey: "ct-primary" };
   const fallback = { provider: "api", model: "backup", clientKey: "ct-backup" };
   const initialDraft = { ...combos[0]!, targets: [primary, fallback] };
   const providerQuotaStates = {};
   const providers = [{ name: "openai" }, { name: "api" }];
-  const models = [{ provider: "openai", id: "gpt-5" }, { provider: "openai", id: "replacement" }, { provider: "api", id: "backup" }];
+  const models = [{ provider: "openai", id: "gpt-6.2-sol", supportsUltraFastTier: true }, { provider: "openai", id: "replacement" }, { provider: "api", id: "backup" }];
   const writes: ReturnType<typeof toPutBody>[] = [];
   const onSave = (item: ComboItem, stored?: ComboItem | null) => {
     const body = toPutBody(item, { stored });
@@ -113,7 +113,7 @@ test("target speed rules can be created, reloaded, edited, and cleared", async (
     await act(async () => { tier(0, "ultrafast").click(); });
     await act(async () => { container.querySelector<HTMLButtonElement>("dialog .cwi-modal-actions .btn-primary")!.click(); });
     expect(writes[0]?.combo.targets).toEqual([
-      { provider: "openai", model: "gpt-5", speedTiers: ["fast", "ultrafast"] },
+      { provider: "openai", model: "gpt-6.2-sol", speedTiers: ["fast", "ultrafast"] },
       { provider: "api", model: "backup", speedTiers: [] },
     ]);
 
@@ -129,14 +129,14 @@ test("target speed rules can be created, reloaded, edited, and cleared", async (
     expect(policy().getAttribute("aria-checked")).toBe("true");
     expect(tier(0, "fast").checked).toBe(true);
     expect(tier(0, "ultrafast").checked).toBe(true);
-    expect(tier(1, "ultrafast").checked).toBe(false);
+    expect(tier(1, "ultrafast")).toBeUndefined();
 
     await act(async () => { tier(0, "fast").click(); });
     await act(async () => { container.querySelector<HTMLButtonElement>("#cwi-edit-save")!.click(); });
     expect(writes[1]?.combo.targets.map(target => target.speedTiers)).toEqual([["ultrafast"], []]);
 
     await chooseOption(selectTrigger(container, '[role="combobox"][aria-label="Model"]'), "replacement");
-    expect(tier(0, "ultrafast").checked).toBe(false);
+    expect(tier(0, "ultrafast")).toBeUndefined();
     await act(async () => { container.querySelector<HTMLButtonElement>("#cwi-edit-save")!.click(); });
     expect(writes[2]?.combo.targets[0]).toEqual({ provider: "openai", model: "replacement", speedTiers: [] });
 

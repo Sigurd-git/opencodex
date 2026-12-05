@@ -5,7 +5,7 @@ import { fastPolicyForModel } from "../../providers/service-tier";
 import type { ResolvedFastPolicy } from "../../providers/fastwire";
 import { catalogModelSlug, type CatalogModel, type RawEntry } from "./parsing";
 import { preserveOperatorUltraFastTiers } from "./operator-tiers";
-import { NATIVE_ULTRAFAST_PROVENANCE_FIELD, NATIVE_ULTRAFAST_SERVICE_TIER } from "./native-ultrafast";
+import { NATIVE_ULTRAFAST_MODELS, NATIVE_ULTRAFAST_PROVENANCE_FIELD, NATIVE_ULTRAFAST_SERVICE_TIER } from "./native-ultrafast";
 
 const MANAGED_ULTRAFAST = "opencodex_managed_ultrafast";
 
@@ -27,19 +27,13 @@ export function supportsConfiguredFlex(policy: ResolvedFastPolicy | undefined): 
     && policy.forwardCallerTier;
 }
 
-/** Advertise Ultra Fast only when the eligible final wire explicitly maps that exact tier. */
-export function supportsConfiguredUltraFast(policy: ResolvedFastPolicy | undefined): boolean {
-  return policy?.eligibility === "eligible"
-    && policy.fastWire?.kind === "service-tier"
-    && policy.fastWire.canonicalToWire.ultrafast === "ultrafast";
-}
-
 /** Carry captured capability to catalog projection without treating persisted metadata as authority. */
 export function configuredUltraFastSlugs(models: readonly CatalogModel[]): ReadonlySet<string> {
   const declarations = new Map<string, boolean>();
   for (const model of models) {
     const slug = catalogModelSlug(model);
-    const supported = model.provider !== COMBO_NAMESPACE && model.nativeAlias !== true
+    const supported = NATIVE_ULTRAFAST_MODELS.has(model.id)
+      && model.provider !== COMBO_NAMESPACE && model.nativeAlias !== true
       && model.supportsServiceTier === true && model.supportsUltraFastTier === true;
     // A conflicting duplicate cannot lend its capability to the surviving row.
     declarations.set(slug, supported && declarations.get(slug) !== false);

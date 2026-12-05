@@ -78,6 +78,7 @@ import type { OcxProviderTransport } from "../providers/xai-transport";
 import type { RouteResult } from "../router";
 import type { OcxComboSpeedTier, OcxConfig, OcxProviderConfig } from "../types";
 import { comboBlocksSpeedTier, routeComboSpeedTiers } from "../combos/speed";
+import { supportsConfiguredUltraFast } from "../codex/catalog/native-ultrafast";
 import { fetchWithHeaderTimeout, physicalSendObserverInit, providerFetch, safeHostLabel, sendWithConnectionPolicy } from "./responses/fetch-helpers";
 import { isLocalUpstream } from "../lib/local-upstream";
 import { resolveConnectTimeoutMs, resolveJsonBodyReadTimeoutMs } from "../stall-timeout";
@@ -407,7 +408,8 @@ export async function runNativeChatAttempt(
     const fastPolicy = fastPolicyForModel(activeProvider, route.modelId, route.providerName, "chat");
     const allowed = execution.comboSpeedTiers ?? routeComboSpeedTiers(config, route.combo, route.credentialDomainRewrite);
     const callerTier = typeof execution.chatBody.service_tier === "string" ? execution.chatBody.service_tier : undefined;
-    const blocked = comboBlocksSpeedTier(allowed, config.fastMode, callerTier, fastPolicy);
+    const supportsUltraFast = supportsConfiguredUltraFast(route.modelId, fastPolicy);
+    const blocked = comboBlocksSpeedTier(allowed, config.fastMode, callerTier, fastPolicy, supportsUltraFast);
     const chatBody = blocked ? { ...execution.chatBody } : execution.chatBody;
     if (blocked) delete chatBody.service_tier;
     const request = buildOpenAIChatPassthroughRequest(

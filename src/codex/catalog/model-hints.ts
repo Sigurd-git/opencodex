@@ -2,7 +2,8 @@ import { projectThoughtLevels } from "../../adapters/agy-acp/options";
 import { canInferVendorContext, vendorContextInference } from "./vendor-context";
 import { effectiveProviderAlias, effectiveProviderAliasDecision } from "../../providers/default-aliases";
 import { initialModelSelectionPending } from "../../providers/initial-model-selection";
-import { supportsConfiguredFlex, supportsConfiguredUltraFast } from "./configured-tiers";
+import { supportsConfiguredFlex } from "./configured-tiers";
+import { supportsConfiguredUltraFast } from "./native-ultrafast";
 import { execFileSync } from "node:child_process";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
@@ -416,7 +417,7 @@ export function applyProviderConfigHints(
     ...(typeof supportsReasoningSummaries === "boolean" ? { supportsReasoningSummaries } : {}),
     ...(typeof supportsVerbosity === "boolean" ? { supportsVerbosity } : {}),
     ...(typeof supportsServiceTier === "boolean" ? { supportsServiceTier } : {}),
-    supportsUltraFastTier: supportsConfiguredUltraFast(fastPolicy),
+    supportsUltraFastTier: supportsConfiguredUltraFast(model.id, fastPolicy),
     supportsFlexTier: supportsConfiguredFlex(fastPolicy),
     ...(supportsServiceTier === true && fastPolicy.fastTierDescription !== undefined
       ? { fastTierDescription: fastPolicy.fastTierDescription }

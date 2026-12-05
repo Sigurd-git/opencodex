@@ -2,7 +2,8 @@ import { projectThoughtLevels } from "../../adapters/agy-acp/options";
 import { canInferVendorContext } from "./vendor-context";
 import { effectiveProviderAlias, effectiveProviderAliasDecision } from "../../providers/default-aliases";
 import { initialModelSelectionPending } from "../../providers/initial-model-selection";
-import { supportsConfiguredFlex, supportsConfiguredUltraFast } from "./configured-tiers";
+import { supportsConfiguredFlex } from "./configured-tiers";
+import { supportsConfiguredUltraFast } from "./native-ultrafast";
 import { execFileSync } from "node:child_process";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
@@ -390,7 +391,7 @@ async function gatherRoutedModelsUncached(
       const policy = fastPolicyForModel(apiProvider.provider, model.id, apiProvider.name);
       const supported = serviceTierSupportFromPolicy(policy);
       if (supported !== undefined) model.supportsServiceTier = supported;
-      model.supportsUltraFastTier = supportsConfiguredUltraFast(policy);
+      model.supportsUltraFastTier = supportsConfiguredUltraFast(model.id, policy);
       model.supportsFlexTier = supportsConfiguredFlex(policy);
       if (supported === true && policy.fastTierDescription !== undefined) model.fastTierDescription = policy.fastTierDescription;
     }
@@ -698,7 +699,7 @@ async function gatherRoutedModelsUncached(
       ...(Array.isArray(cm.reasoningEfforts) ? { reasoningEfforts: [...cm.reasoningEfforts] } : {}),
       ...(cm.defaultReasoningEffort ? { defaultReasoningEffort: cm.defaultReasoningEffort } : {}),
       ...(typeof supportsServiceTier === "boolean" ? { supportsServiceTier } : {}),
-      supportsUltraFastTier: supportsConfiguredUltraFast(fastPolicy),
+      supportsUltraFastTier: supportsConfiguredUltraFast(cm.modelId, fastPolicy),
       supportsFlexTier: supportsConfiguredFlex(fastPolicy),
       ...(supportsServiceTier === true && fastPolicy?.fastTierDescription !== undefined
         ? { fastTierDescription: fastPolicy.fastTierDescription }
@@ -862,7 +863,14 @@ async function gatherRoutedModelsUncached(
         ? config.combos?.[model.id]?.targets ?? []
         : [{ provider: model.provider }];
       const inactive = quotaInactiveReason(config, targets);
-      const named = displayName && !model.displayName ? copyReasoningHintSource(model, { ...model, displayName }) : model;
+      const configuredUltraFast = model.provider !== COMBO_NAMESPACE && model.supportsUltraFastTier === true;
+      const speed = configuredUltraFast
+        ? comboMemberSpeed({ provider: model.provider, model: model.id }, config, fastPolicyAuthorities, nativeUltraFastEnabled)
+        : undefined;
+      const withSpeed = speed && !speed.supportsUltraFastTier
+        ? copyReasoningHintSource(model, { ...model, supportsUltraFastTier: false }) : model;
+      const named = displayName && !withSpeed.displayName
+        ? copyReasoningHintSource(withSpeed, { ...withSpeed, displayName }) : withSpeed;
       return inactive ? copyReasoningHintSource(named, { ...named, quotaInactiveReason: inactive }) : named;
     }),
     comboOmissions: localOmissions,

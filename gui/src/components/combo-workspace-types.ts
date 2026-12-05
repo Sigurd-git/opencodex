@@ -19,6 +19,7 @@ export type ModelOption = {
   id: string;
   namespaced?: string;
   reasoningEfforts?: string[];
+  supportsUltraFastTier?: boolean;
   inputModalities?: string[];
   /** Operator-declared modalities; beats the (sidecar-widened) catalog view on reload. */
   inputModalitiesDeclared?: string[];

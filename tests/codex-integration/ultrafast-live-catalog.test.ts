@@ -11,16 +11,16 @@ import { normalizeComboConfig } from "../../src/combos";
 import type { OcxProviderConfig } from "../../src/types";
 import { repoRoot } from "../helpers/repo-root";
 
-const slug = "gateway/task-model";
+const slug = "gateway/gpt-6.1-sol";
 
 /** Derive the declaration from provider policy, as live discovery does. */
-function model(overrides: Partial<OcxProviderConfig> = {}): CatalogModel {
+function model(overrides: Partial<OcxProviderConfig> = {}, id = "gpt-6.1-sol"): CatalogModel {
   return applyProviderConfigHints("gateway", {
     adapter: "openai-responses", baseUrl: "https://provider.invalid/v1", liveModels: false,
-    models: ["task-model"], modelSupportsServiceTier: { "task-model": true },
+    models: ["gpt-6.1-sol"], modelSupportsServiceTier: { "gpt-6.1-sol": true },
     fastWire: { kind: "service-tier", canonicalToWire: { priority: "priority", ultrafast: "ultrafast" }, foreignCallerTiers: "verbatim" },
     ...overrides,
-  }, { provider: "gateway", id: "task-model" });
+  }, { provider: "gateway", id });
 }
 
 /** Use the public builder called by GET /v1/models?client_version, without a disk merge. */
@@ -43,9 +43,36 @@ describe("live Codex catalog Ultra Fast", () => {
     expect(models).toEqual(before);
   });
 
+  test.each(["claude-opus-5-5", "gpt-6-sol", "gemini-4-neon"])("%s keeps Fast without inheriting the gateway's Ultrafast", id => {
+    const supported = model({ modelSupportsServiceTier: { [id]: true } }, id);
+    const direct = build([supported]).find(row => row.slug === `gateway/${id}`)!;
+    expect(direct.additional_speed_tiers).toEqual(["fast"]);
+    const combo = normalizeComboConfig({ targets: [{ provider: "gateway", model: id, speedTiers: ["fast", "ultrafast"] }] });
+    const derived = deriveComboCatalogModel("fast-only", combo, [{ ...supported, contextWindow: 128_000 }])!;
+    const comboRow = build([derived], null, new Set(["combo/fast-only"])).find(row => row.slug === "combo/fast-only")!;
+    expect(comboRow.additional_speed_tiers).toEqual(["fast"]);
+  });
+
+  test("live native and account-bound rows apply the same documented allowlist", () => {
+    const rows = buildCatalogEntries(null, ["gpt-6.1-sol", "gpt-6-sol"], [], undefined, false, "default", new Set(), ["main"],
+      new Set(), new Set(), undefined, undefined, undefined, false, [], undefined, undefined, true);
+    expect(rows.find(row => row.slug === "gpt-6.1-sol")?.additional_speed_tiers).toContain("ultrafast");
+    expect(rows.find(row => row.slug === "main/gpt-6.1-sol")?.additional_speed_tiers).toContain("ultrafast");
+    expect(rows.find(row => row.slug === "gpt-6-sol")?.additional_speed_tiers).toEqual(["fast"]);
+  });
+
+  test.each([true, false])("a renamed Anthropic provider advertises its opted-in Fast lane: %s", fastEnabled => {
+    const id = "claude-opus-5-5";
+    const claude = applyProviderConfigHints("my-claude", {
+      adapter: "anthropic", authMode: "key", baseUrl: "https://api.anthropic.com", fastEnabled,
+    }, { provider: "my-claude", id });
+    const row = build([claude]).find(entry => entry.slug === `my-claude/${id}`)!;
+    expect(row.additional_speed_tiers ?? []).toEqual(fastEnabled ? ["fast"] : []);
+  });
+
   test.each([
     ["ordinary Fast", { fastWire: undefined }],
-    ["model opt-out", { modelSupportsServiceTier: { "task-model": false } }],
+    ["model opt-out", { modelSupportsServiceTier: { "gpt-6.1-sol": false } }],
     ["wrong wire tier", { fastWire: { kind: "service-tier", canonicalToWire: { ultrafast: "priority" }, foreignCallerTiers: "verbatim" } }],
   ] as [string, Partial<OcxProviderConfig>][])("%s cannot borrow Ultra Fast from a template", (_label, override) => {
     const template = { slug: "gpt-5.5", service_tiers: [{ id: "ultrafast", name: "Stale" }], additional_speed_tiers: ["ultrafast"] };
@@ -84,7 +111,7 @@ describe("live Codex catalog Ultra Fast", () => {
       expect(row).toBeDefined();
       expect(row.opencodex_managed_ultrafast).toBeUndefined();
     }
-    const providerRow = build([{ ...supported, provider: "combo" }]).find(row => row.slug === "combo/task-model")!;
+    const providerRow = build([{ ...supported, provider: "combo" }]).find(row => row.slug === "combo/gpt-6.1-sol")!;
     expect(providerRow.additional_speed_tiers).toEqual(["fast"]);
     expect(providerRow.opencodex_managed_ultrafast).toBeUndefined();
   });
@@ -129,36 +156,36 @@ test("the real HTTP catalog publishes the supported and permitted Combo tiers", 
   ] }));
   writeFileSync(join(ocxHome, "config.json"), JSON.stringify({
     port: 0, hostname: "127.0.0.1", defaultProvider: "gateway", ultraFastTier: true,
-    blockedModelRedirects: { "redirect-model": "ordinary-model" },
+    blockedModelRedirects: { "redirect-model": "ordinary-model", "gpt-6-astra": "ordinary-model" },
     providers: { gateway: {
       adapter: "openai-responses", baseUrl: "https://provider.invalid/v1", apiKey: "fixture-key", liveModels: false,
-      models: ["task-model", "backup-model", "redirect-model", "ordinary-model"],
-      modelAliases: { "backup-model": "backup-alias" },
-      modelSupportsServiceTier: { "task-model": true, "backup-model": true, "redirect-model": true },
+      models: ["gpt-6.1-sol", "gpt-6.2-astra", "gpt-6-astra", "redirect-model", "ordinary-model"],
+      modelAliases: { "gpt-6.2-astra": "backup-alias" },
+      modelSupportsServiceTier: { "gpt-6.1-sol": true, "gpt-6.2-astra": true, "gpt-6-astra": true, "redirect-model": true },
       fastWire: { kind: "service-tier", canonicalToWire: { priority: "priority", ultrafast: "ultrafast" }, foreignCallerTiers: "verbatim" },
     } },
     combos: {
-      capable: { targets: [{ provider: "gateway", model: "task-model" }, { provider: "gateway", model: "backup-alias" }] },
+      capable: { targets: [{ provider: "gateway", model: "gpt-6.1-sol" }, { provider: "gateway", model: "backup-alias" }] },
       mixed: {
         alias: "work/mixed", capabilityPolicy: "union",
-        targets: [{ provider: "gateway", model: "task-model" }, { provider: "gateway", model: "redirect-model" }],
+        targets: [{ provider: "gateway", model: "gpt-6.1-sol" }, { provider: "gateway", model: "redirect-model" }],
       },
       subscription: {
         alias: "work/subscription",
         targets: [
-          { provider: "gateway", model: "task-model", speedTiers: ["fast", "ultrafast"] },
+          { provider: "gateway", model: "gpt-6.1-sol", speedTiers: ["fast", "ultrafast"] },
           { provider: "gateway", model: "ordinary-model" },
         ],
       },
       "ultra-only": {
         targets: [
           { provider: "gateway", model: "backup-alias", speedTiers: ["ultrafast"] },
-          { provider: "gateway", model: "task-model", speedTiers: [] },
+          { provider: "gateway", model: "gpt-6.1-sol", speedTiers: [] },
         ],
       },
       "no-permitted-tier": {
         targets: [
-          { provider: "gateway", model: "task-model" },
+          { provider: "gateway", model: "gpt-6.1-sol" },
           { provider: "gateway", model: "redirect-model", speedTiers: ["fast", "ultrafast"] },
         ],
       },
@@ -207,6 +234,7 @@ test("the real HTTP catalog publishes the supported and permitted Combo tiers", 
       expect(ultraOnly.service_tiers.map((tier: { id: string }) => tier.id)).toEqual(["ultrafast"]);
       expect(ultraOnly.additional_speed_tiers).toEqual(["ultrafast"]);
       expect(ultraOnly.default_service_tier).toBeNull();
+      expect(rows.find(row => row.slug === "gateway/gpt-6-astra")?.additional_speed_tiers).toEqual(["fast"]);
       for (const id of ["gateway/ordinary-model", "work/mixed", "combo/no-permitted-tier"]) {
         const row = rows.find(entry => entry.slug === id)!;
         expect(row).toBeDefined();
@@ -238,7 +266,7 @@ describe("declared Flex choice on routed models", () => {
     const candidates = [
       model({ fastWire: undefined }),
       model({ fastWire: { kind: "service-tier", canonicalToWire: { priority: "priority", flex: "priority" }, foreignCallerTiers: "verbatim" } }),
-      model({ fastWire: flexWire, modelSupportsServiceTier: { "task-model": false } }),
+      model({ fastWire: flexWire, modelSupportsServiceTier: { "gpt-6.1-sol": false } }),
       model({ fastWire: { ...flexWire!, foreignCallerTiers: "drop" } }),
     ];
     for (const candidate of candidates) {

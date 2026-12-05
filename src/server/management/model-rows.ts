@@ -33,6 +33,9 @@ import {
   catalogModelEfforts,
 } from "../../codex/catalog";
 import { SUPPORTED_NATIVE_OPENAI_SLUGS } from "../../codex/catalog/native-models";
+import { NATIVE_ULTRAFAST_MODELS, supportsNativeUltraFast } from "../../codex/catalog/native-ultrafast";
+import { ultraFastTierEnabled } from "../../config/feature-flags";
+import { fastPolicyForModel } from "../../providers/service-tier";
 import {
   knownReasoningSupport,
   knownToolsSupport,
@@ -388,12 +391,16 @@ export async function listManagementModelRows(
     const labels = config.providers.openai?.modelDisplayNames;
     const displayName = row.slug === row.metadataSlug && labels && Object.hasOwn(labels, row.slug)
       ? labels[row.slug]?.trim() : undefined;
+    const openai = config.providers.openai;
+    const supportsUltraFastTier = ultraFastTierEnabled(config) && NATIVE_ULTRAFAST_MODELS.has(row.metadataSlug)
+      && openai !== undefined && supportsNativeUltraFast(row.metadataSlug, fastPolicyForModel(openai, row.metadataSlug, "openai"), true);
     return {
       provider: "openai",
       id: row.slug,
       namespaced: row.slug,
       disabled: row.disabled,
       native: true,
+      ...(supportsUltraFastTier ? { supportsUltraFastTier } : {}),
       ...(displayName ? { displayName, displayNameOverride: displayName, displayNameSource: "operator" as const } : {}),
       reasoningEfforts,
       ...(defaultReasoningEffort ? { defaultReasoningEffort } : {}),
@@ -485,6 +492,7 @@ export async function listManagementModelRows(
         : model.reasoningEfforts;
     return {
       ...model,
+      ...(catalogRow?.supportsUltraFastTier === true ? { supportsUltraFastTier: true } : {}),
       exportMetadata: customRowExportMetadata(
         config,
         model,

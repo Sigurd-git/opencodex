@@ -19,7 +19,7 @@ import { useDataSurface } from "../data-surface";
 import { DataSurfaceSkeleton } from "../components/data-surface";
 import { replaceHash } from "../hash-routing";
 import { jevAutoCreateDecisionProvider } from "../app-routing";
-import type { ComboAddIntent } from "../components/combo-workspace-types";
+import type { ComboAddIntent, ModelOption } from "../components/combo-workspace-types";
 import type { ComboProviderBilling } from "../../../src/combos/suggestion-channel";
 
 type ProviderOption = {
@@ -35,15 +35,6 @@ type ProviderOption = {
   baseUrl?: string;
   defaultModel?: string;
   models?: string[];
-};
-type ModelOption = {
-  provider: string;
-  id: string;
-  namespaced?: string;
-  reasoningEfforts?: string[];
-  inputModalities?: string[];
-  inputModalitiesDeclared?: string[];
-  visionSidecarConsumer?: boolean;
 };
 type ProviderDto = {
   adapter: string;
@@ -218,6 +209,7 @@ export default function Combos({
         namespaced?: unknown;
         disabled?: unknown;
         reasoningEfforts?: unknown;
+        supportsUltraFastTier?: unknown;
         inputModalities?: unknown;
         inputModalitiesDeclared?: unknown;
         visionSidecarConsumer?: unknown;
@@ -240,6 +232,7 @@ export default function Combos({
         id,
         namespaced: typeof model.namespaced === "string" ? model.namespaced : undefined,
         ...(reasoningEfforts ? { reasoningEfforts } : {}),
+        supportsUltraFastTier: model.supportsUltraFastTier === true,
         ...(inputModalities && inputModalities.length > 0 ? { inputModalities } : {}),
         ...(inputModalitiesDeclared && inputModalitiesDeclared.length > 0 ? { inputModalitiesDeclared } : {}),
         visionSidecarConsumer: model.visionSidecarConsumer === true,

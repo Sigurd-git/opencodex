@@ -364,6 +364,14 @@ The tier is forwarded as `service_tier: "flex"` and can still be declined by
 the upstream; availability, cost and latency depend on the provider. Neither
 the menu nor a request alone proves which tier was billed.
 
+### Selecting Fast for Claude in Codex Desktop
+
+In **Models**, turn on **Fast mode** for your Anthropic provider, then choose **Fast** in
+Codex for a supported Claude model. This works for the built-in Anthropic providers and
+renamed API-key providers that use the official Anthropic endpoint. Claude Fast requires
+provider access and uses credits at twice the Standard rate. See [Claude Code](/guides/claude-code/)
+for the currently supported Claude models.
+
 ### Selecting Ultra Fast in Codex Desktop
 
 For a provider that supports `service_tier: "ultrafast"`, declare that wire mapping once.
@@ -383,22 +391,22 @@ For example, merge these fields into an API provider configured for GPT-6.1 Sol:
 }
 ```
 
-The mapping applies to every Fast-eligible model on that provider. Use a separate provider
-entry if only some of its models support Ultra Fast. Keep opencodex's Fast mode on **Auto**
+The mapping enables Ultrafast only for GPT-6 Astra, GPT-6.1 Sol, and GPT-6.2 Astra/Sol.
+Keep opencodex's Fast mode on **Auto**
 (omit `fastMode`) so the app's speed selection reaches the provider; forced Fast sends
 `priority`, and forced Default drops the tier. Refresh the model catalog, restart Codex
 Desktop if it still has the old list, select the routed model, then choose **Ultrafast**
 in its speed menu. Standard remains the default.
 
-Only an eligible `service-tier` wire with an explicit `ultrafast → ultrafast` mapping adds
-this choice to routed rows; ordinary Fast support or a GPT-like name is insufficient.
+Routed rows for those models also need an eligible `service-tier` wire with an explicit
+`ultrafast → ultrafast` mapping.
 Removing the mapping or disabling that model's service-tier support removes the generated routed choice
 from both the catalog and cache on the next successful sync.
 The active declaration also controls the Ultra Fast choice when Codex loads its model list over HTTP.
 [Fast and Ultrafast for Combos](/guides/combos/#fast-and-ultrafast-in-codex)
 
-For routed rows, `ultraFastTier` retains independently supplied Ultra Fast tiers from the
-same exact persisted row; generated routed tiers are not treated as operator-supplied.
+For a supported GPT model, `ultraFastTier` can retain a manually supplied tier from the same
+exact persisted routed row.
 For bare native `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.2-astra` and `gpt-6.2-sol` rows and their trusted account-bound clones,
 enabling `ultraFastTier` also generates a missing Ultrafast choice without changing the
 native default tier. Disabling it withdraws only native tier metadata tracked as generated;

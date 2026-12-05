@@ -13,19 +13,19 @@ import { buildCatalogEntriesFromObservedState, mergeCatalogEntriesFromObservedSt
 import type { CatalogModel, RawEntry } from "../../src/codex/catalog/parsing";
 import { repoRoot } from "../helpers/repo-root";
 
-const slug = "gateway/task-model";
+const slug = "gateway/gpt-6.1-sol";
 /** An operator explicitly declares the supported tier on an otherwise unknown gateway. */
 function provider(overrides: Partial<OcxProviderConfig> = {}): OcxProviderConfig {
   return {
     adapter: "openai-responses", baseUrl: "https://provider.invalid/v1", liveModels: false,
-    models: ["task-model"], modelSupportsServiceTier: { "task-model": true },
+    models: ["gpt-6.1-sol"], modelSupportsServiceTier: { "gpt-6.1-sol": true },
     fastWire: { kind: "service-tier", canonicalToWire: { priority: "priority", ultrafast: "ultrafast" }, foreignCallerTiers: "verbatim" },
     ...overrides,
   };
 }
 
 /** Exercise the production config projection instead of trusting a catalog's capability hints. */
-function hinted(config = provider(), model: CatalogModel = { provider: "gateway", id: "task-model" }): CatalogModel {
+function hinted(config = provider(), model: CatalogModel = { provider: "gateway", id: "gpt-6.1-sol" }): CatalogModel {
   return applyProviderConfigHints("gateway", config, model);
 }
 
@@ -60,7 +60,7 @@ describe("configured Ultra Fast in the native Codex speed picker", () => {
     expect(row.default_service_tier).toBeNull();
     expect(row.service_tier).toBeUndefined();
     expect(merge([], { ultraFastTier: false })[0]!.service_tiers).toEqual(row.service_tiers);
-    expect(decideTier(fastPolicyForModel(provider(), "task-model", "gateway"), undefined, "ultrafast"))
+    expect(decideTier(fastPolicyForModel(provider(), "gpt-6.1-sol", "gateway"), undefined, "ultrafast"))
       .toEqual({ kind: "set", value: "ultrafast" });
   });
 
@@ -76,13 +76,13 @@ describe("configured Ultra Fast in the native Codex speed picker", () => {
     ["ordinary Fast", { fastWire: undefined }],
     ["unclassified gateway", { modelSupportsServiceTier: {} }],
     ["provider opt-out", { supportsServiceTier: false }],
-    ["model opt-out", { supportsServiceTier: true, modelSupportsServiceTier: { "task-model": false } }],
+    ["model opt-out", { supportsServiceTier: true, modelSupportsServiceTier: { "gpt-6.1-sol": false } }],
     ["wire disabled", { fastWire: null }],
     ["incompatible adapter", { adapter: "anthropic" }],
     ["different wire", { fastWire: { kind: "model-variant", canonicalToWire: { ultrafast: "ultrafast" }, foreignCallerTiers: "drop" } }],
     ["priority is not Ultra Fast", { fastWire: { kind: "service-tier", canonicalToWire: { ultrafast: "priority" }, foreignCallerTiers: "verbatim" } }],
   ] as [string, Partial<OcxProviderConfig>][])("%s cannot manufacture Ultra Fast", (_name, override) => {
-    const model = hinted(provider(override), { provider: "gateway", id: "task-model", supportsUltraFastTier: true });
+    const model = hinted(provider(override), { provider: "gateway", id: "gpt-6.1-sol", supportsUltraFastTier: true });
     expect(model.supportsUltraFastTier).toBe(false);
     expect(configuredUltraFastSlugs([model]).size).toBe(0);
     expect(merge([], { routedEntries: build([model]), configuredUltraFastSlugs: configuredUltraFastSlugs([model]) })[0]!
@@ -144,7 +144,7 @@ describe("configured Ultra Fast in the native Codex speed picker", () => {
     const revoked = run(provider());
     expect(revoked.service_tiers.map((tier: { id: string }) => tier.id)).not.toContain("flex");
     expect(revoked.additional_speed_tiers).not.toContain("flex");
-    expect(run(provider({ modelSupportsServiceTier: { "task-model": false } })).additional_speed_tiers)
+    expect(run(provider({ modelSupportsServiceTier: { "gpt-6.1-sol": false } })).additional_speed_tiers)
       .not.toContain("flex");
     expect(stored[0]!.additional_speed_tiers).toContain("flex");
   });
@@ -156,10 +156,10 @@ describe("configured Ultra Fast in the native Codex speed picker", () => {
     const check = (providers: Record<string, OcxProviderConfig>, rowSlug: string) =>
       retainedFlexPolicyBySlug(providers, [{ slug: rowSlug }], []).get(rowSlug);
 
-    expect(check({ combo: flexProvider }, "combo/task-model")).toBe(false);
-    expect(check({ combo: { ...flexProvider, alias: "bundle" } }, "bundle/task-model")).toBe(false);
-    expect(check({ gateway: { ...flexProvider, alias: "combo" } }, "combo/task-model")).toBe(false);
-    expect(check({ gateway: flexProvider }, "gateway/task-model")).toBe(true);
+    expect(check({ combo: flexProvider }, "combo/gpt-6.1-sol")).toBe(false);
+    expect(check({ combo: { ...flexProvider, alias: "bundle" } }, "bundle/gpt-6.1-sol")).toBe(false);
+    expect(check({ gateway: { ...flexProvider, alias: "combo" } }, "combo/gpt-6.1-sol")).toBe(false);
+    expect(check({ gateway: flexProvider }, "gateway/gpt-6.1-sol")).toBe(true);
   });
 
   test("degraded retained encoded slugs resolve adapter-only native IDs before Flex policy", () => {
@@ -202,7 +202,7 @@ for (const writer of ["retained-sync", "convergence"] as const) {
       port: 10100, defaultProvider: "gateway", ultraFastTier: true,
       providers: { openai: {
         adapter: "openai-responses", authMode: "forward", baseUrl: "https://chatgpt.com/backend-api/codex", liveModels: false,
-      }, gateway: provider({ modelSupportsServiceTier: { "task-model": true, "custom-task": true } }) },
+      }, gateway: provider({ modelSupportsServiceTier: { "gpt-6.1-sol": true, "custom-task": true } }) },
       customModels: [{ id: "custom-task", provider: "gateway", modelId: "custom-task" }],
     }));
     writeFileSync(join(codexHome, "config.toml"), 'model_catalog_json = "opencodex-catalog.json"\n');
@@ -248,9 +248,10 @@ for (const writer of ["retained-sync", "convergence"] as const) {
       for (const [index, pass] of passes.entries()) for (const rows of pass) {
         expect(rows.map(row => row.slug).sort()).toEqual(["gateway/custom-task", slug]);
         for (const row of rows) {
-          expect(row.additional_speed_tiers).toEqual(index === 1 || index === 2 ? ["fast", "ultrafast"] : ["fast"]);
+          const ultrafast = row.slug === slug && (index === 1 || index === 2);
+          expect(row.additional_speed_tiers).toEqual(ultrafast ? ["fast", "ultrafast"] : ["fast"]);
           expect(row.default_service_tier).toBeNull();
-          expect(row.service_tiers.map((tier: { id: string }) => tier.id)).toEqual(index === 1 || index === 2 ? ["priority", "ultrafast"] : ["priority"]);
+          expect(row.service_tiers.map((tier: { id: string }) => tier.id)).toEqual(ultrafast ? ["priority", "ultrafast"] : ["priority"]);
         }
       }
     } finally { rmSync(root, { recursive: true, force: true }); }

@@ -1,5 +1,7 @@
 import type { RawEntry } from "./parsing";
+import { decideTier, tierValueAfterDecision, type ResolvedFastPolicy } from "../../providers/fastwire";
 import { trustedAccountBoundNativeCatalogSlug } from "./account-models";
+import { preserveOperatorUltraFastTiers } from "./operator-tiers";
 import { NATIVE_GPT6_ASTRA_MODEL, NATIVE_GPT61_SOL_MODEL, NATIVE_GPT62_ASTRA_MODEL, NATIVE_GPT62_SOL_MODEL } from "./native-models";
 
 /**
@@ -22,6 +24,18 @@ export const NATIVE_ULTRAFAST_SERVICE_TIER: Readonly<{ id: string; name: string;
 export const NATIVE_ULTRAFAST_MODELS: ReadonlySet<string> = new Set([
   NATIVE_GPT6_ASTRA_MODEL, NATIVE_GPT61_SOL_MODEL, NATIVE_GPT62_ASTRA_MODEL, NATIVE_GPT62_SOL_MODEL,
 ]);
+
+export function supportsNativeUltraFast(modelId: string, policy: ResolvedFastPolicy, enabled: boolean): boolean {
+  return enabled && NATIVE_ULTRAFAST_MODELS.has(modelId) && policy.eligibility === "eligible"
+    && policy.fastWire?.kind === "service-tier"
+    && tierValueAfterDecision(decideTier(policy, undefined, "ultrafast"), "ultrafast") === "ultrafast";
+}
+
+/** A documented GPT model also needs the exact Ultrafast mapping on its routed wire. */
+export function supportsConfiguredUltraFast(modelId: string, policy: ResolvedFastPolicy | undefined): boolean {
+  return NATIVE_ULTRAFAST_MODELS.has(modelId) && policy?.eligibility === "eligible"
+    && policy.fastWire?.kind === "service-tier" && policy.fastWire.canonicalToWire.ultrafast === "ultrafast";
+}
 
 function isUltraFastId(value: unknown): boolean {
   return typeof value === "string" && value.trim().toLowerCase() === "ultrafast";
@@ -77,6 +91,7 @@ export function nativeUltraFastSlug(entry: RawEntry): string | undefined {
 export function applyNativeUltraFastTier(entry: RawEntry, enabled: boolean): void {
   const owned = generatedFields(entry);
   if (nativeUltraFastSlug(entry) === undefined) {
+    preserveOperatorUltraFastTiers(entry, undefined, false);
     delete entry[NATIVE_ULTRAFAST_PROVENANCE_FIELD];
     return;
   }

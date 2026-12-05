@@ -35,7 +35,7 @@ export function comboBlocksSpeedTier(
   fastMode: boolean | undefined,
   callerTier: string | undefined,
   policy?: ResolvedFastPolicy,
-  nativeUltraFast?: boolean,
+  supportsUltraFast?: boolean,
 ): boolean {
   if (allowed === undefined) return false;
   const wire = policy?.fastWire;
@@ -51,5 +51,5 @@ export function comboBlocksSpeedTier(
   if (!policy) return false;
   if (policy.eligibility !== "eligible") return true;
   return effective === "ultrafast"
-    && (wire?.kind !== "service-tier" || !(nativeUltraFast ?? wire.canonicalToWire.ultrafast === "ultrafast"));
+    && (wire?.kind !== "service-tier" || !(supportsUltraFast ?? wire.canonicalToWire.ultrafast === "ultrafast"));
 }
